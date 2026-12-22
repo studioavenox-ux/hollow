@@ -26,6 +26,11 @@ namespace Hollow.Interaction
         private void Update()
         {
             if (interactionCamera == null) return;
+            if (Hollow.Core.GameManager.Instance != null && Hollow.Core.GameManager.Instance.IsPaused)
+            {
+                HUDManager.Instance?.SetInteractionPrompt(null);
+                return;
+            }
 
             // Do not interact while dialogue or evidence inspection is open.
             if (DialogueManager.Instance != null && DialogueManager.Instance.IsPlaying) return;
