@@ -56,6 +56,7 @@ namespace Hollow.Story
             {
                 if (!string.IsNullOrEmpty(id)) Instance._collected.Add(id);
             }
+            JournalManager.RestoreDiscoveries(new List<string>(Instance._collected));
         }
     }
 }
