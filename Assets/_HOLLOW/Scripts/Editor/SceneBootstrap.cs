@@ -310,7 +310,8 @@ namespace Hollow.Editor
         {
             if (target == null || value == null) return;
             var serialized = new SerializedObject(target);
-            serialized.FindProperty(property)?.SetObjectReferenceValue(value);
+            var item = serialized.FindProperty(property);
+            if (item != null) item.objectReferenceValue = value;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
