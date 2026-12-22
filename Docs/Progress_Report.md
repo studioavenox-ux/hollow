@@ -25,6 +25,14 @@
 - [x] Added JSON draft content: Gopinath first-meeting dialogue, Prakash package evidence (photograph + PLACEHOLDER message), and vertical-slice objectives. Dialogue/objective assets are not assigned and evidence has no runtime loader.
 - [x] Added `Assets/_HOLLOW/Scripts/Editor/SceneBootstrap.cs` — an untested Editor menu tool intended to generate a greybox scene with player, village entrance, post office, lighting and fog. No scene is committed yet.
 
+### Phase 1.2 — Vertical-slice scene-authoring improvements (22 Dec 2026)
+- [x] Expanded the existing Editor bootstrap to build an open-front post-office greybox, player/camera, NPC placeholder, evidence objects, manager objects and a generated HUD/subtitle/journal/evidence UI hierarchy.
+- [x] Wired the bootstrap's dialogue and objective TextAssets and populated inspectable objects from the existing evidence JSON assets. The photograph/message text remains placeholder content where the Story Decision Register requires approval.
+- [x] Corrected the bootstrap's SerializedProperty object-reference assignment.
+- [x] Added input-frame protection for dialogue/evidence opening and gated pause/world interaction during modal or paused states.
+- [x] Added journal restoration when evidence IDs are restored from a checkpoint.
+- [ ] Unity import, C# compilation, TMP resource availability, generated scene inspection, package resolution and end-to-end playtest remain **unverified**. No generated scene or build is claimed as playable.
+
 ### Phase 1.1 — Repository and static validation
 - [x] Confirmed GitHub repository, `main` base, active branch, working tree and all scaffold files. Original tracked README and Unity ignore template were preserved; the ignore file gained Python cache rules for the validation tool.
 - [x] Reviewed all 20 C# scripts and six JSON files; checked package/version references, required metadata, input assumptions, save/transition logic and scene dependencies. A reproducible, read-only `Tools/validate_scaffold.py` records the core checks.
@@ -42,7 +50,7 @@
 
 - Unity 6.3 LTS is **not installed** in this sandbox (Debian 12, no GPU, 3.8 GB RAM). No Editor run, no compilation check, no playtest, no build.
 - No rendering pipeline has been visually/performance tested or configured with pipeline assets. URP is a **recommendation** (T-01), not a validated choice.
-- No art, audio, cinematics, character models, scene or build-scene list exist yet — only an unrun greybox generator. The UI, dialogue/objective assignments, evidence loading, progression and post-office access are incomplete (B-03–B-05).
+- No final art, audio, cinematics, character models or build-scene list exist yet. The greybox generator now creates and wires a first-pass scene/UI/data setup, but the generated scene has not been run; geometry, UI, progression and interaction still require Editor/playtest verification (B-03–B-05).
 - Legacy input settings, package lockfile, full Unity project settings, save/load and scene-transition behaviour remain unverified (B-06–B-12).
 - The master PDF was reviewed but is not included in this checkout; distribute the source document separately if needed.
 - Prakash's message text is a **clearly marked placeholder** (OPEN DECISION). The buried secret, deity, village name, and ending are **not implemented** as canon.
@@ -52,9 +60,9 @@
 ## 3. Next actions (in order)
 
 1. Follow `Docs/Repository_Setup.md`: install **Unity 6000.3.0f1** and open the repository root in Unity Hub. Let the Editor resolve packages and import; inspect and record Console errors before proceeding.
-2. Review generated package lock/settings and the checked-in `.meta` files. Set Active Input Handling to **Both** and import TMP Essential Resources; commit reviewed Unity-generated changes with their assets.
-3. If compilation succeeds, optionally run **HOLLOW → Bootstrap Vertical Slice Scene**. The generator refuses to replace an existing scene; it does not make a playable slice. Record actual Editor results in the Bug & Risk Register.
-4. After the validation gate, resolve the documented UI/data/geometry, input, saving and scene-lifetime blockers before attempting an end-to-end playtest or feature work.
+2. After a clean compile, run **HOLLOW → Bootstrap Vertical Slice Scene** once. Inspect the generated scene and verify TMP resources, player movement, entrance/counter visibility, NPC interaction, evidence inspection and journal updates.
+3. Review generated package lock/settings and the checked-in `.meta` files. Set Active Input Handling to **Both** and import TMP Essential Resources; commit reviewed Unity-generated changes with their assets.
+4. Resolve remaining UI/data/geometry, input, saving and scene-lifetime issues before attempting an end-to-end playtest.
 5. **Approval needed** before content locks: Prakash message text, village name and first investigation lead destination (see Story Register).
 
 ---
