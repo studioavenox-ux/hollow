@@ -23,6 +23,15 @@ namespace Hollow.Editor
         private const string ScenePath = "Assets/_HOLLOW/Scenes/VerticalSlice.unity";
         private const string DataRoot = "Assets/_HOLLOW/Data/";
 
+        [System.Serializable]
+        private class EvidenceAssetData
+        {
+            public string id;
+            public string title;
+            public string bodyText;
+            public bool isPlaceholder;
+        }
+
         [MenuItem("HOLLOW/Bootstrap Vertical Slice Scene")]
         public static void Bootstrap()
         {
@@ -138,18 +147,22 @@ namespace Hollow.Editor
             SetRef(trigger, "dialogueJson", AssetDatabase.LoadAssetAtPath<TextAsset>(DataRoot + "Dialogue/Gopinath_FirstMeeting.json"));
             SetFloat(trigger, "interactionRange", 3.0f);
 
-            CreateEvidence("Prakash Photograph", new Vector3(-1.1f, 1.65f, 10.1f),
-                "Evidence/Prakash_Photograph.json", "prakash_photograph", "Photograph of Prakash",
-                "A worn photograph of Prakash Nayak. [PLACEHOLDER IMAGE — final content pending approval.]", true,
-                "collected_photograph");
-            CreateEvidence("Prakash Message", new Vector3(1.1f, 1.65f, 10.1f),
-                "Evidence/Prakash_Message_PLACEHOLDER.json", "prakash_message", "Prakash's Message",
-                "[PLACEHOLDER — exact message text is not approved.]", true, "collected_message");
+            CreateEvidence("Prakash Photograph", new Vector3(-1.1f, 1.65f, 9.5f),
+                "Evidence/Prakash_Photograph.json", "collected_photograph");
+            CreateEvidence("Prakash Message", new Vector3(1.1f, 1.65f, 9.5f),
+                "Evidence/Prakash_Message_PLACEHOLDER.json", "collected_message");
         }
 
-        private static void CreateEvidence(string name, Vector3 position, string assetPath,
-            string id, string title, string body, bool placeholder, string flag)
+        private static void CreateEvidence(string name, Vector3 position, string assetPath, string flag)
         {
+            var asset = AssetDatabase.LoadAssetAtPath<TextAsset>(DataRoot + assetPath);
+            var data = asset != null ? JsonUtility.FromJson<EvidenceAssetData>(asset.text) : null;
+            if (data == null)
+            {
+                Debug.LogError("[HOLLOW] Could not load evidence data: " + assetPath);
+                return;
+            }
+
             var root = new GameObject(name);
             root.transform.position = position;
             var mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -157,12 +170,12 @@ namespace Hollow.Editor
             mesh.transform.SetParent(root.transform, false);
             mesh.transform.localScale = new Vector3(0.45f, 0.08f, 0.32f);
             var inspectable = root.AddComponent<InspectableObject>();
-            SetString(inspectable, "evidenceId", id);
-            SetString(inspectable, "evidenceTitle", title);
-            SetString(inspectable, "evidenceBody", body);
+            SetString(inspectable, "evidenceId", data.id);
+            SetString(inspectable, "evidenceTitle", data.title);
+            SetString(inspectable, "evidenceBody", data.bodyText);
             SetString(inspectable, "storyFlagOnInspect", flag);
-            SetBool(inspectable, "isPlaceholder", placeholder);
-            SetString(inspectable, "promptText", "Inspect " + title);
+            SetBool(inspectable, "isPlaceholder", data.isPlaceholder);
+            SetString(inspectable, "promptText", "Inspect " + data.title);
             SetFloat(inspectable, "interactionRange", 2.5f);
         }
 
