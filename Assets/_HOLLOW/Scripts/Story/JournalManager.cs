@@ -53,6 +53,22 @@ namespace Hollow.Story
             OnJournalUpdated?.Invoke();
         }
 
+        /// <summary>Rebuilds the journal after loading a checkpoint.</summary>
+        public static void RestoreDiscoveries(List<string> evidenceIds)
+        {
+            if (Instance == null) return;
+            Instance._discoveries.Clear();
+            if (evidenceIds != null)
+            {
+                foreach (var id in evidenceIds)
+                {
+                    if (!string.IsNullOrEmpty(id) && !Instance._discoveries.Contains(id))
+                        Instance._discoveries.Add(id);
+                }
+            }
+            OnJournalUpdated?.Invoke();
+        }
+
         public IReadOnlyList<string> Discoveries => _discoveries;
     }
 }
