@@ -35,6 +35,7 @@ namespace Hollow.Interaction
             // Do not interact while dialogue or evidence inspection is open.
             if (DialogueManager.Instance != null && DialogueManager.Instance.IsPlaying) return;
             if (EvidenceViewerUI.Instance != null && EvidenceViewerUI.Instance.IsOpen) return;
+            if (JournalUI.Instance != null && JournalUI.Instance.IsOpen) return;
 
             UpdateTarget();
 
