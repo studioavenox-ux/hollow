@@ -68,6 +68,11 @@ namespace Hollow.Core
         {
             if (Input.GetKeyDown(KeyCode.Escape))
             {
+                if (JournalUI.Instance != null && JournalUI.Instance.IsOpen)
+                {
+                    JournalUI.Instance.Toggle();
+                    return;
+                }
                 // Modal story interfaces own Escape while they are active.
                 if (DialogueManager.Instance != null && DialogueManager.Instance.IsPlaying) return;
                 if (EvidenceViewerUI.Instance != null && EvidenceViewerUI.Instance.IsOpen) return;
