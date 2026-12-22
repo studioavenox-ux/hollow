@@ -40,7 +40,7 @@ namespace Hollow.UI
             if (EvidenceViewerUI.Instance != null && EvidenceViewerUI.Instance.IsOpen) return;
             if (GameManager.Instance != null && GameManager.Instance.IsPaused) return;
 
-            if (Input.GetKeyDown(KeyCode.Tab) || (_isOpen && Input.GetKeyDown(KeyCode.Escape)))
+            if (Input.GetKeyDown(KeyCode.Tab))
             {
                 Toggle();
             }
