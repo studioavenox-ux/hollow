@@ -68,6 +68,9 @@ namespace Hollow.Core
         {
             if (Input.GetKeyDown(KeyCode.Escape))
             {
+                // Modal story interfaces own Escape while they are active.
+                if (DialogueManager.Instance != null && DialogueManager.Instance.IsPlaying) return;
+                if (EvidenceViewerUI.Instance != null && EvidenceViewerUI.Instance.IsOpen) return;
                 TogglePause();
             }
         }
@@ -76,6 +79,7 @@ namespace Hollow.Core
         {
             _isPaused = !_isPaused;
             Time.timeScale = _isPaused ? 0f : 1f;
+            if (player != null) player.ControlsEnabled = !_isPaused;
             Cursor.lockState = _isPaused ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = _isPaused;
             hudManager?.SetPaused(_isPaused);
