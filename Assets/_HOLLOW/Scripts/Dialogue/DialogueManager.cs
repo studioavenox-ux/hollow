@@ -55,6 +55,10 @@ namespace Hollow.Dialogue
                 GameManager.Instance.Player.ControlsEnabled = false;
             }
 
+            // Consume the interaction frame so the E press that opened
+            // this conversation cannot also advance its first line.
+            yield return null;
+
             foreach (var line in conversation.lines)
             {
                 if (line == null || string.IsNullOrEmpty(line.text)) continue;
