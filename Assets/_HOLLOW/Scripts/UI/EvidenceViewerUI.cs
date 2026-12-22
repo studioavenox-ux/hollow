@@ -19,6 +19,7 @@ namespace Hollow.UI
         [SerializeField] private TextMeshProUGUI placeholderLabel;
 
         private bool _isOpen;
+        private int _openedFrame = -1;
 
         public bool IsOpen => _isOpen;
 
@@ -35,7 +36,8 @@ namespace Hollow.UI
 
         private void Update()
         {
-            if (_isOpen && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Escape)))
+            if (_isOpen && Time.frameCount > _openedFrame &&
+                (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Escape)))
             {
                 Close();
             }
@@ -55,6 +57,7 @@ namespace Hollow.UI
                 }
             }
             _isOpen = true;
+            _openedFrame = Time.frameCount;
 
             // Pause world while inspecting (but keep UI responsive).
             if (GameManager.Instance?.Player != null)
