@@ -2,6 +2,9 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using TMPro;
 using Hollow.Core;
 using Hollow.Player;
 using Hollow.Interaction;
@@ -12,181 +15,327 @@ using Hollow.UI;
 namespace Hollow.Editor
 {
     /// <summary>
-    /// Editor tool: generates the greybox VerticalSlice scene
-    /// (arrival road → village entrance → post office).
-    /// Run via menu: HOLLOW → Bootstrap Vertical Slice Scene.
-    /// Generates a scene in the Editor instead of hand-authoring its
-    /// serialized Unity YAML; the generator is version-controlled as C#.
+    /// Creates the first HOLLOW vertical-slice greybox. This is a scene
+    /// authoring utility, not a substitute for Editor compilation/playtesting.
     /// </summary>
     public static class SceneBootstrap
     {
         private const string ScenePath = "Assets/_HOLLOW/Scenes/VerticalSlice.unity";
+        private const string DataRoot = "Assets/_HOLLOW/Data/";
 
         [MenuItem("HOLLOW/Bootstrap Vertical Slice Scene")]
         public static void Bootstrap()
         {
-            // Never replace a previously generated or hand-authored scene.
             if (File.Exists(ScenePath) || AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
             {
                 EditorUtility.DisplayDialog("HOLLOW", $"A scene already exists at {ScenePath}. It was not overwritten.", "OK");
                 return;
             }
-
-            // A single-scene bootstrap closes the current scene; allow the user to save or cancel.
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            BuildEnvironment();
+            var player = BuildPlayer();
+            BuildPostOffice();
+            BuildManagers(player);
+            BuildUI();
 
-            // --- Lighting / atmosphere placeholders ---
+            if (!EditorSceneManager.SaveScene(scene, ScenePath))
+            {
+                Debug.LogError($"[HOLLOW] Failed to save scene at {ScenePath}.");
+                return;
+            }
+            AssetDatabase.Refresh();
+            Debug.Log($"[HOLLOW] Greybox scene created: {ScenePath}. Unity import, compilation and playtest are still required.");
+            EditorUtility.DisplayDialog("HOLLOW",
+                "VerticalSlice greybox created. This is an early playable-scene candidate, not a verified build. Check the Console and Bug_Risk_Register.md.",
+                "OK");
+        }
+
+        private static GameObject Cube(string name, Vector3 position, Vector3 scale)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.position = position;
+            go.transform.localScale = scale;
+            return go;
+        }
+
+        private static void BuildEnvironment()
+        {
             var sun = new GameObject("Directional Light (Overcast)");
             var light = sun.AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 0.7f;
-            light.color = new Color(0.85f, 0.88f, 0.92f);
-            sun.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
+            light.color = new Color(0.82f, 0.86f, 0.91f);
+            sun.transform.rotation = Quaternion.Euler(38f, -28f, 0f);
 
             RenderSettings.fog = true;
-            RenderSettings.fogColor = new Color(0.72f, 0.76f, 0.78f);
-            RenderSettings.fogDensity = 0.035f;
-            RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.6f);
+            RenderSettings.fogColor = new Color(0.55f, 0.62f, 0.67f);
+            RenderSettings.fogMode = FogMode.Exponential;
+            RenderSettings.fogDensity = 0.018f;
+            RenderSettings.ambientLight = new Color(0.48f, 0.52f, 0.57f);
 
-            // --- Ground ---
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground (Greybox)";
+            ground.name = "Village Ground (Greybox)";
             ground.transform.localScale = new Vector3(12f, 1f, 12f);
 
-            // --- Mountain road (arrival) ---
-            var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            road.name = "Mountain Road (Arrival)";
-            road.transform.position = new Vector3(0f, 0.05f, -18f);
-            road.transform.localScale = new Vector3(4f, 0.1f, 22f);
+            Cube("Mountain Road", new Vector3(0f, 0.02f, -19f), new Vector3(4f, 0.08f, 24f));
+            Cube("Roadside Rock L", new Vector3(-3.2f, 0.45f, -17f), new Vector3(1.2f, 0.9f, 2.2f));
+            Cube("Roadside Rock R", new Vector3(3.1f, 0.35f, -21f), new Vector3(1.0f, 0.7f, 2.8f));
 
-            // --- Village entrance (simple houses) ---
             for (int i = 0; i < 4; i++)
             {
-                var house = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                house.name = $"Village House {i + 1} (Greybox)";
-                float x = (i % 2 == 0) ? -6f : 6f;
-                float z = -2f + (i / 2) * 6f;
-                house.transform.position = new Vector3(x, 1.5f, z);
-                house.transform.localScale = new Vector3(4f, 3f, 4f);
+                float x = (i % 2 == 0) ? -7f : 7f;
+                float z = -3f + (i / 2) * 7f;
+                var house = Cube($"Village House {i + 1} (Greybox)", new Vector3(x, 1.5f, z), new Vector3(4f, 3f, 4f));
+                house.GetComponent<Renderer>().material.color = new Color(0.34f, 0.32f, 0.29f);
             }
 
-            // --- Post office building ---
-            var postOffice = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            postOffice.name = "Post Office (Greybox)";
-            postOffice.transform.position = new Vector3(0f, 1.5f, 8f);
-            postOffice.transform.localScale = new Vector3(8f, 3f, 6f);
+            // Post office is assembled from walls so the entrance remains open.
+            Cube("Post Office Floor", new Vector3(0f, 0.08f, 9f), new Vector3(9f, 0.16f, 8f));
+            Cube("Post Office Back Wall", new Vector3(0f, 1.6f, 13f), new Vector3(9f, 3.2f, 0.25f));
+            Cube("Post Office Left Wall", new Vector3(-4.5f, 1.6f, 9f), new Vector3(0.25f, 3.2f, 8f));
+            Cube("Post Office Right Wall", new Vector3(4.5f, 1.6f, 9f), new Vector3(0.25f, 3.2f, 8f));
+            Cube("Post Office Front Left", new Vector3(-3.2f, 1.6f, 5f), new Vector3(2.6f, 3.2f, 0.25f));
+            Cube("Post Office Front Right", new Vector3(3.2f, 1.6f, 5f), new Vector3(2.6f, 3.2f, 0.25f));
+            Cube("Post Office Roof", new Vector3(0f, 3.25f, 9f), new Vector3(9.2f, 0.25f, 8.2f));
+            Cube("Post Office Counter", new Vector3(0f, 0.85f, 10.2f), new Vector3(5f, 1.5f, 0.8f));
+            Cube("Notice Board", new Vector3(-3.8f, 1.9f, 11.5f), new Vector3(0.08f, 1.2f, 1.6f));
+        }
 
-            // Counter inside post office.
-            var counter = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            counter.name = "Post Office Counter";
-            counter.transform.position = new Vector3(0f, 0.6f, 7f);
-            counter.transform.localScale = new Vector3(5f, 1.2f, 0.8f);
-
-            // --- Player ---
+        private static FirstPersonController BuildPlayer()
+        {
             var player = new GameObject("Player");
             player.tag = "Player";
-            player.transform.position = new Vector3(0f, 1f, -24f);
+            player.transform.position = new Vector3(0f, 1f, -27f);
             var cc = player.AddComponent<CharacterController>();
             cc.height = 1.8f;
             cc.radius = 0.35f;
-            player.AddComponent<FirstPersonController>();
-            // Note: cc is configured above; kept as a named local for clarity.
 
-            var camGo = new GameObject("Player Camera");
-            camGo.tag = "MainCamera"; // InteractionRaycaster resolves Camera.main at runtime.
-            camGo.transform.SetParent(player.transform, false);
-            camGo.transform.localPosition = new Vector3(0f, 0.6f, 0f);
-            var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 70f;
-            camGo.AddComponent<AudioListener>();
+            var cameraGo = new GameObject("Player Camera");
+            cameraGo.tag = "MainCamera";
+            cameraGo.transform.SetParent(player.transform, false);
+            cameraGo.transform.localPosition = new Vector3(0f, 0.62f, 0f);
+            var camera = cameraGo.AddComponent<Camera>();
+            camera.fieldOfView = 70f;
+            cameraGo.AddComponent<AudioListener>();
 
-            // --- Interaction: Gopinath (dialogue trigger) ---
-            var gopinath = new GameObject("Gopinath Sahu (NPC Placeholder)");
-            gopinath.transform.position = new Vector3(0f, 0f, 6f);
-            var gopinathBody = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            gopinathBody.name = "Gopinath Body";
-            gopinathBody.transform.SetParent(gopinath.transform, false);
-            gopinathBody.transform.localPosition = new Vector3(0f, 0.9f, 0f);
-            gopinath.AddComponent<GopinathDialogueTrigger>();
-
-            // --- Interaction: Prakash package (inspectable) ---
-            var package = new GameObject("Prakash Package (Inspectable)");
-            package.transform.position = new Vector3(0f, 1.3f, 7f);
-            var packageMesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            packageMesh.name = "Package Mesh";
-            packageMesh.transform.SetParent(package.transform, false);
-            packageMesh.transform.localScale = new Vector3(0.4f, 0.25f, 0.3f);
-            package.AddComponent<InspectableObject>();
-
-            // --- Core systems ---
-            var gameManagerGo = new GameObject("GameManager");
-            gameManagerGo.AddComponent<GameManager>();
-            gameManagerGo.AddComponent<SaveSystem>();
-            gameManagerGo.AddComponent<SceneTransitionManager>();
-
-            var dialogueGo = new GameObject("DialogueManager");
-            dialogueGo.AddComponent<DialogueManager>();
-
-            var objectiveGo = new GameObject("ObjectiveManager");
-            objectiveGo.AddComponent<ObjectiveManager>();
-
-            var evidenceGo = new GameObject("EvidenceManager");
-            evidenceGo.AddComponent<EvidenceManager>();
-
-            var journalGo = new GameObject("JournalManager");
-            journalGo.AddComponent<JournalManager>();
-
-            var interactionGo = new GameObject("InteractionRaycaster");
-            interactionGo.AddComponent<InteractionRaycaster>();
-
-            // --- Minimal UI canvas (HUD + subtitles + journal + evidence) ---
-            BuildMinimalUI();
-
-            if (!EditorSceneManager.SaveScene(scene, ScenePath))
-            {
-                Debug.LogError($"[HOLLOW] Failed to save the greybox scene at {ScenePath}.");
-                EditorUtility.DisplayDialog("HOLLOW", $"Could not save the scene to {ScenePath}. Check the Console.", "OK");
-                return;
-            }
-            AssetDatabase.Refresh();
-
-            Debug.Log($"[HOLLOW] VerticalSlice greybox scene generated at {ScenePath}.");
-            EditorUtility.DisplayDialog("HOLLOW",
-                $"VerticalSlice greybox scaffold generated.\n\n{ScenePath}\n\nThe scene is incomplete and untested; see Docs/Bug_Risk_Register.md for missing wiring and known issues.",
-                "OK");
+            var controller = player.AddComponent<FirstPersonController>();
+            SetRef(controller, "playerCamera", camera);
+            return controller;
         }
 
-        private static void BuildMinimalUI()
+        private static void BuildPostOffice()
         {
-            var canvasGo = new GameObject("Canvas");
-            var canvas = canvasGo.AddComponent<Canvas>();
+            var gopinath = new GameObject("Gopinath Sahu (NPC Placeholder)");
+            gopinath.transform.position = new Vector3(0f, 0f, 11.4f);
+            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.name = "Gopinath Body";
+            body.transform.SetParent(gopinath.transform, false);
+            body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+            var trigger = gopinath.AddComponent<GopinathDialogueTrigger>();
+            SetRef(trigger, "dialogueJson", AssetDatabase.LoadAssetAtPath<TextAsset>(DataRoot + "Dialogue/Gopinath_FirstMeeting.json"));
+            SetFloat(trigger, "interactionRange", 3.0f);
+
+            CreateEvidence("Prakash Photograph", new Vector3(-1.1f, 1.65f, 10.1f),
+                "Evidence/Prakash_Photograph.json", "prakash_photograph", "Photograph of Prakash",
+                "A worn photograph of Prakash Nayak. [PLACEHOLDER IMAGE — final content pending approval.]", true,
+                "collected_photograph");
+            CreateEvidence("Prakash Message", new Vector3(1.1f, 1.65f, 10.1f),
+                "Evidence/Prakash_Message_PLACEHOLDER.json", "prakash_message", "Prakash's Message",
+                "[PLACEHOLDER — exact message text is not approved.]", true, "collected_message");
+        }
+
+        private static void CreateEvidence(string name, Vector3 position, string assetPath,
+            string id, string title, string body, bool placeholder, string flag)
+        {
+            var root = new GameObject(name);
+            root.transform.position = position;
+            var mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            mesh.name = name + " Mesh";
+            mesh.transform.SetParent(root.transform, false);
+            mesh.transform.localScale = new Vector3(0.45f, 0.08f, 0.32f);
+            var inspectable = root.AddComponent<InspectableObject>();
+            SetString(inspectable, "evidenceId", id);
+            SetString(inspectable, "evidenceTitle", title);
+            SetString(inspectable, "evidenceBody", body);
+            SetString(inspectable, "storyFlagOnInspect", flag);
+            SetBool(inspectable, "isPlaceholder", placeholder);
+            SetString(inspectable, "promptText", "Inspect " + title);
+            SetFloat(inspectable, "interactionRange", 2.5f);
+        }
+
+        private static void BuildManagers(FirstPersonController player)
+        {
+            var manager = new GameObject("GameManager");
+            manager.AddComponent<GameManager>();
+            manager.AddComponent<SaveSystem>();
+            manager.AddComponent<SceneTransitionManager>();
+
+            var dialogue = new GameObject("DialogueManager");
+            dialogue.AddComponent<DialogueManager>();
+
+            var objectives = new GameObject("ObjectiveManager");
+            var objectiveManager = objectives.AddComponent<ObjectiveManager>();
+            SetRef(objectiveManager, "objectivesJson",
+                AssetDatabase.LoadAssetAtPath<TextAsset>(DataRoot + "Objectives/VerticalSlice_Objectives.json"));
+
+            var evidence = new GameObject("EvidenceManager");
+            evidence.AddComponent<EvidenceManager>();
+            var journal = new GameObject("JournalManager");
+            journal.AddComponent<JournalManager>();
+            var raycaster = new GameObject("InteractionRaycaster");
+            var interaction = raycaster.AddComponent<InteractionRaycaster>();
+            SetRef(interaction, "interactionCamera", player.GetComponentInChildren<Camera>());
+        }
+
+        private static void BuildUI()
+        {
+            var canvasGo = new GameObject("HOLLOW Canvas", typeof(RectTransform), typeof(Canvas),
+                typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
 
-            // HUD
-            var hudGo = new GameObject("HUDManager");
-            hudGo.transform.SetParent(canvasGo.transform, false);
-            hudGo.AddComponent<HUDManager>();
+            var eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
 
-            // Subtitles
-            var subtitleGo = new GameObject("SubtitleDisplay");
-            subtitleGo.transform.SetParent(canvasGo.transform, false);
-            subtitleGo.AddComponent<SubtitleDisplay>();
+            var hud = new GameObject("HUDManager");
+            hud.transform.SetParent(canvasGo.transform, false);
+            var hudManager = hud.AddComponent<HUDManager>();
+            var prompt = CreateText(hud.transform, "Interaction Prompt", "[E] Interact",
+                new Vector2(0.5f, 0.18f), new Vector2(0.5f, 0.18f), new Vector2(500f, 55f), 24f, TextAlignmentOptions.Center);
+            var objective = CreateText(hud.transform, "Objective", "Return to the village",
+                new Vector2(0.03f, 0.93f), new Vector2(0.03f, 0.93f), new Vector2(620f, 70f), 22f, TextAlignmentOptions.Left);
+            var crosshair = CreateText(hud.transform, "Crosshair", "+",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(30f, 30f), 24f, TextAlignmentOptions.Center).gameObject;
+            var pausePanel = CreatePanel(canvasGo.transform, "Pause Panel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(520f, 220f));
+            CreateText(pausePanel.transform, "Pause Text", "PAUSED\nPress ESC to resume",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(480f, 160f), 30f, TextAlignmentOptions.Center);
+            pausePanel.SetActive(false);
+            SetRef(hudManager, "promptText", prompt);
+            SetRef(hudManager, "objectiveText", objective);
+            SetRef(hudManager, "crosshair", crosshair);
+            SetRef(hudManager, "pausePanel", pausePanel);
 
-            // Journal + evidence viewers
-            var journalGo = new GameObject("JournalUI");
-            journalGo.transform.SetParent(canvasGo.transform, false);
-            journalGo.AddComponent<JournalUI>();
+            var subtitle = new GameObject("SubtitleDisplay");
+            subtitle.transform.SetParent(canvasGo.transform, false);
+            var subtitleDisplay = subtitle.AddComponent<SubtitleDisplay>();
+            var subtitlePanel = CreatePanel(canvasGo.transform, "Subtitle Panel",
+                new Vector2(0.5f, 0.06f), new Vector2(0.5f, 0.06f), new Vector2(1250f, 150f));
+            var speaker = CreateText(subtitlePanel.transform, "Speaker", "",
+                new Vector2(0.05f, 0.68f), new Vector2(0.95f, 0.92f), new Vector2(0f, 0f), 22f, TextAlignmentOptions.Left);
+            var subtitleBody = CreateText(subtitlePanel.transform, "Subtitle Text", "",
+                new Vector2(0.05f, 0.12f), new Vector2(0.95f, 0.68f), new Vector2(0f, 0f), 26f, TextAlignmentOptions.Left);
+            SetRef(subtitleDisplay, "speakerText", speaker);
+            SetRef(subtitleDisplay, "bodyText", subtitleBody);
+            SetRef(subtitleDisplay, "subtitlePanel", subtitlePanel);
+            subtitlePanel.SetActive(false);
 
-            var evidenceGo = new GameObject("EvidenceViewerUI");
-            evidenceGo.transform.SetParent(canvasGo.transform, false);
-            evidenceGo.AddComponent<EvidenceViewerUI>();
+            var journal = new GameObject("JournalUI");
+            journal.transform.SetParent(canvasGo.transform, false);
+            var journalUI = journal.AddComponent<JournalUI>();
+            var journalPanel = CreatePanel(canvasGo.transform, "Journal Panel",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(1000f, 650f));
+            CreateText(journalPanel.transform, "Journal Heading", "FIELD JOURNAL",
+                new Vector2(0.06f, 0.84f), new Vector2(0.94f, 0.96f), Vector2.zero, 30f, TextAlignmentOptions.Left);
+            var journalObjective = CreateText(journalPanel.transform, "Journal Objective", "",
+                new Vector2(0.06f, 0.55f), new Vector2(0.94f, 0.82f), Vector2.zero, 23f, TextAlignmentOptions.TopLeft);
+            var discoveries = CreateText(journalPanel.transform, "Discoveries", "No discoveries yet.",
+                new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.5f), Vector2.zero, 21f, TextAlignmentOptions.TopLeft);
+            SetRef(journalUI, "journalPanel", journalPanel);
+            SetRef(journalUI, "objectiveText", journalObjective);
+            SetRef(journalUI, "discoveriesText", discoveries);
+            journalPanel.SetActive(false);
 
-            var pauseGo = new GameObject("PauseMenu");
-            pauseGo.transform.SetParent(canvasGo.transform, false);
-            pauseGo.AddComponent<PauseMenu>();
+            var evidenceUIObject = new GameObject("EvidenceViewerUI");
+            evidenceUIObject.transform.SetParent(canvasGo.transform, false);
+            var evidenceUI = evidenceUIObject.AddComponent<EvidenceViewerUI>();
+            var evidencePanel = CreatePanel(canvasGo.transform, "Evidence Panel",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(1050f, 620f));
+            var evidenceTitle = CreateText(evidencePanel.transform, "Evidence Title", "",
+                new Vector2(0.06f, 0.78f), new Vector2(0.94f, 0.94f), Vector2.zero, 30f, TextAlignmentOptions.Left);
+            var evidenceBody = CreateText(evidencePanel.transform, "Evidence Body", "",
+                new Vector2(0.06f, 0.22f), new Vector2(0.94f, 0.74f), Vector2.zero, 23f, TextAlignmentOptions.TopLeft);
+            var placeholder = CreateText(evidencePanel.transform, "Placeholder Label", "",
+                new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.18f), Vector2.zero, 16f, TextAlignmentOptions.Left);
+            SetRef(evidenceUI, "viewerPanel", evidencePanel);
+            SetRef(evidenceUI, "titleText", evidenceTitle);
+            SetRef(evidenceUI, "bodyText", evidenceBody);
+            SetRef(evidenceUI, "placeholderLabel", placeholder);
+            evidencePanel.SetActive(false);
+
+            // Keep the UI hierarchy and input module in the saved scene.
+            EditorUtility.SetDirty(canvasGo);
+            EditorUtility.SetDirty(eventSystem);
+        }
+
+        private static GameObject CreatePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 size)
+        {
+            var panel = new GameObject(name, typeof(RectTransform), typeof(Image));
+            panel.transform.SetParent(parent, false);
+            var rect = panel.GetComponent<RectTransform>();
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = size;
+            panel.GetComponent<Image>().color = new Color(0.035f, 0.045f, 0.055f, 0.88f);
+            return panel;
+        }
+
+        private static TextMeshProUGUI CreateText(Transform parent, string name, string value,
+            Vector2 anchorMin, Vector2 anchorMax, Vector2 size, float fontSize, TextAlignmentOptions alignment)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            if (size != Vector2.zero) rect.sizeDelta = size;
+            var text = go.GetComponent<TextMeshProUGUI>();
+            text.text = value;
+            text.fontSize = fontSize;
+            text.color = Color.white;
+            text.alignment = alignment;
+            text.enableWordWrapping = true;
+            return text;
+        }
+
+        private static void SetRef(Object target, string property, Object value)
+        {
+            if (target == null || value == null) return;
+            var serialized = new SerializedObject(target);
+            serialized.FindProperty(property)?.SetObjectReferenceValue(value);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetString(Object target, string property, string value)
+        {
+            var serialized = new SerializedObject(target);
+            var item = serialized.FindProperty(property);
+            if (item != null) item.stringValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetFloat(Object target, string property, float value)
+        {
+            var serialized = new SerializedObject(target);
+            var item = serialized.FindProperty(property);
+            if (item != null) item.floatValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetBool(Object target, string property, bool value)
+        {
+            var serialized = new SerializedObject(target);
+            var item = serialized.FindProperty(property);
+            if (item != null) item.boolValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
     }
-
 }
