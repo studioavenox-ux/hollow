@@ -1,6 +1,8 @@
 using UnityEngine;
 using TMPro;
 using Hollow.Story;
+using Hollow.Core;
+using Hollow.Dialogue;
 
 namespace Hollow.UI
 {
@@ -19,6 +21,8 @@ namespace Hollow.UI
 
         private bool _isOpen;
 
+        public bool IsOpen => _isOpen;
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -32,7 +36,11 @@ namespace Hollow.UI
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Tab))
+            if (DialogueManager.Instance != null && DialogueManager.Instance.IsPlaying) return;
+            if (EvidenceViewerUI.Instance != null && EvidenceViewerUI.Instance.IsOpen) return;
+            if (GameManager.Instance != null && GameManager.Instance.IsPaused) return;
+
+            if (Input.GetKeyDown(KeyCode.Tab) || (_isOpen && Input.GetKeyDown(KeyCode.Escape)))
             {
                 Toggle();
             }
@@ -43,6 +51,11 @@ namespace Hollow.UI
             _isOpen = !_isOpen;
             if (journalPanel != null) journalPanel.SetActive(_isOpen);
             if (_isOpen) Refresh();
+
+            if (GameManager.Instance != null && GameManager.Instance.Player != null)
+                GameManager.Instance.Player.ControlsEnabled = !_isOpen;
+            Cursor.lockState = _isOpen ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = _isOpen;
         }
 
         public void Refresh()
