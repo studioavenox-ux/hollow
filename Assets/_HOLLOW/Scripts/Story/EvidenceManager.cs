@@ -50,11 +50,14 @@ namespace Hollow.Story
 
         public static void RestoreCollectedIds(List<string> ids)
         {
-            if (Instance == null || ids == null) return;
+            if (Instance == null) return;
             Instance._collected.Clear();
-            foreach (var id in ids)
+            if (ids != null)
             {
-                if (!string.IsNullOrEmpty(id)) Instance._collected.Add(id);
+                foreach (var id in ids)
+                {
+                    if (!string.IsNullOrEmpty(id)) Instance._collected.Add(id);
+                }
             }
             JournalManager.RestoreDiscoveries(new List<string>(Instance._collected));
         }
